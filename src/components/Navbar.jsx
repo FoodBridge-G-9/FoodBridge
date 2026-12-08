@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
 import { useSelector } from "react-redux";
 import Logo from "./Logo";
@@ -6,10 +6,11 @@ import Button from "./Button";
 import { useSessionContext } from "../context/SessionContext";
 import { useLocalStorage } from "../hooks/useLocalStorage";
 import { STORAGE_KEYS } from "../utils/storage";
-import { useTheme } from "../context/ThemeContext";
+
+const READ_KEY = "foodbridge-read-notifications-v1";
+const AUTO_CLOSE_MS = 8000;
 
 export default function Navbar() {
-  const { theme, changeTheme } = useTheme();
   const { session, logout } = useSessionContext();
   const [open, setOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
@@ -17,6 +18,10 @@ export default function Navbar() {
   const navigate = useNavigate();
   const donations = useSelector((state) => state.donations.items);
   const [requests] = useLocalStorage(STORAGE_KEYS.requests, []);
+
+  const [readIds, setReadIds] = useLocalStorage(READ_KEY, []);
+  const [hovering, setHovering] = useState(false);
+  const wrapperRef = useRef(null);
 
   const closeMenu = () => setOpen(false);
 
@@ -111,18 +116,77 @@ export default function Navbar() {
   const isProvider = session?.role === "provider";
   const isNgo = session?.role === "ngo";
 
+  // Read state is stored per user, so one user's reads don't hide another's.
+  const readKey = (id) => `${session?.id}:${id}`;
+  const readSet = useMemo(() => new Set(readIds), [readIds]);
+
+  const unreadProvider = activeRequests.filter(
+    (request) => !readSet.has(readKey(`req:${request.id}`)),
+  );
+  const unreadNgo = ngoNotifications.filter(
+    (request) =>
+      !readSet.has(readKey(`${request.id}:${request.notificationType}`)),
+  );
+
   const notificationCount = isProvider
-    ? activeRequests.length
+    ? unreadProvider.length
     : isNgo
-      ? ngoNotifications.length
+      ? unreadNgo.length
       : 0;
+
+  const markRead = (id) =>
+    setReadIds((current) =>
+      current.includes(readKey(id)) ? current : [...current, readKey(id)],
+    );
+
+  const markAllRead = () => {
+    const ids = isProvider
+      ? unreadProvider.map((r) => readKey(`req:${r.id}`))
+      : unreadNgo.map((r) => readKey(`${r.id}:${r.notificationType}`));
+    setReadIds((current) => [...new Set([...current, ...ids])]);
+  };
+
+  const openNotification = (id) => {
+    markRead(id);
+    setNotificationsOpen(false);
+    navigate(dashboardPath);
+  };
+
+  const closeNotifications = useCallback(() => {
+    setNotificationsOpen(false);
+    setHovering(false);
+  }, []);
 
   useEffect(() => {
     setNotificationsOpen(false);
   }, [session?.id, session?.role]);
 
+  // Auto-close after a few seconds; the timer pauses while the pointer is
+  // over the menu and restarts whenever the list changes.
+  useEffect(() => {
+    if (!notificationsOpen || hovering) return undefined;
+    const id = window.setTimeout(closeNotifications, AUTO_CLOSE_MS);
+    return () => window.clearTimeout(id);
+  }, [notificationsOpen, hovering, notificationCount, closeNotifications]);
+
+  // Close on outside click or Escape.
+  useEffect(() => {
+    if (!notificationsOpen) return undefined;
+    const onDown = (e) => {
+      if (wrapperRef.current && !wrapperRef.current.contains(e.target)) {
+        closeNotifications();
+      }
+    };
+    const onKey = (e) => e.key === "Escape" && closeNotifications();
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [notificationsOpen, closeNotifications]);
+
   return (
-    
     <header className="site-header">
       <div className="container nav-inner">
         <Logo />
@@ -166,37 +230,13 @@ export default function Navbar() {
           >
             Find Food
           </NavLink>
-<div className="theme-selector">
-  
-
-  <select
-    id="theme-select"
-    className="theme-select"
-    aria-label="Choose website theme"
-    value={theme}
-    onChange={(e) => changeTheme(e.target.value)}
-  >
-    <option value="nature">🌿 Nature</option>
-    <option value="ocean">🌊 Ocean</option>
-    <option value="blush">🌸 Blush</option>
-    <option value="lavender">💜 Lavender</option>
-    <option value="peach">🍑 Peach</option>
-    <option value="midnight">🌙 Midnight</option>
-  </select>
-</div>
-
-
-
-
-         
-   
 
           {(isProvider || isNgo) && (
-            <div className="notification-wrapper">
+            <div className="notification-wrapper" ref={wrapperRef}>
               <button
                 type="button"
                 className="notification-button"
-                aria-label={`${notificationCount} notifications`}
+                aria-label={`${notificationCount} unread notifications`}
                 aria-expanded={notificationsOpen}
                 onClick={() => setNotificationsOpen((current) => !current)}
               >
@@ -229,43 +269,68 @@ export default function Navbar() {
               </button>
 
               {notificationsOpen && (
-                <div className="notification-dropdown">
-                  <h3>{isProvider ? "NGO Requests" : "Request Updates"}</h3>
+                <div
+                  className="notification-dropdown"
+                  onMouseEnter={() => setHovering(true)}
+                  onMouseLeave={() => setHovering(false)}
+                >
+                  <div className="notification-heading">
+                    <h3>{isProvider ? "NGO Requests" : "Request Updates"}</h3>
+                    {notificationCount > 0 && (
+                      <button
+                        type="button"
+                        className="notification-markall"
+                        onClick={markAllRead}
+                      >
+                        Mark all as read
+                      </button>
+                    )}
+                  </div>
 
-                  {isProvider ? (
-                    activeRequests.length === 0 ? (
-                      <p>No new requests yet.</p>
-                    ) : (
-                      activeRequests.map((request) => {
-                        const donation = myDonations.find(
-                          (item) =>
-                            String(item.id) === String(request.donationId),
-                        );
-
-                        return (
-                          <div className="notification-item" key={request.id}>
-                            <strong>New food request</strong>
-                            <p>
-                              {request.ngoName || "An NGO"} requested{" "}
-                              {donation?.foodName ||
-                                request.donationName ||
-                                "your donation"}
-                              .
-                            </p>
-                          </div>
-                        );
-                      })
-                    )
-                  ) : ngoNotifications.length === 0 ? (
-                    <p>No request updates yet.</p>
-                  ) : (
-                    
-                  ngoNotifications.map((request) => {
-                    const expired = request.notificationType === "Expired";
-                    const accepted = request.status === "Accepted" && !expired;
+                  {notificationCount === 0 ? (
+                    <p className="notification-empty">
+                      You're all caught up — no new notifications.
+                    </p>
+                  ) : isProvider ? (
+                    unreadProvider.map((request) => {
+                      const donation = myDonations.find(
+                        (item) =>
+                          String(item.id) === String(request.donationId),
+                      );
+                      const id = `req:${request.id}`;
 
                       return (
-                        <div className="notification-item" key={request.id}>
+                        <button
+                          type="button"
+                          className="notification-item"
+                          key={request.id}
+                          onClick={() => openNotification(id)}
+                        >
+                          <strong>New food request</strong>
+                          <p>
+                            {request.ngoName || "An NGO"} requested{" "}
+                            {donation?.foodName ||
+                              request.donationName ||
+                              "your donation"}
+                            .
+                          </p>
+                        </button>
+                      );
+                    })
+                  ) : (
+                    unreadNgo.map((request) => {
+                      const expired = request.notificationType === "Expired";
+                      const accepted =
+                        request.status === "Accepted" && !expired;
+                      const id = `${request.id}:${request.notificationType}`;
+
+                      return (
+                        <button
+                          type="button"
+                          className="notification-item"
+                          key={id}
+                          onClick={() => openNotification(id)}
+                        >
                           <strong>
                             {expired
                               ? "Food item expired ⏰"
@@ -276,9 +341,9 @@ export default function Navbar() {
 
                           <p>
                             {expired
-                              ? `We regret to inform you that the food item "${
+                              ? `The food item "${
                                   request.donationName || "you requested"
-                                }" has expired and is no longer available for collection. We apologize for the inconvenience. Please explore other available donations.`
+                                }" has expired and is no longer available for collection. Please explore other available donations.`
                               : `Your request for ${
                                   request.donationName || "food donation"
                                 } ${
@@ -287,7 +352,7 @@ export default function Navbar() {
                                     : "has been declined by the provider."
                                 }`}
                           </p>
-                        </div>
+                        </button>
                       );
                     })
                   )}

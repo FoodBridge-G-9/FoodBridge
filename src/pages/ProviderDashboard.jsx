@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 // import PickupLocationPicker from "../components/PickupLocationPicker";
+import LiveTracking from "../components/LiveTracking";
 import { useLocalStorage } from "../hooks/useLocalStorage";
 import { STORAGE_KEYS } from "../utils/storage";
 import {
@@ -1079,6 +1080,15 @@ export default function ProviderDashboard() {
                         </Link>
                       )}
                     </div>
+
+                    {request.displayStatus === "Accepted" &&
+                      request.donation && (
+                        <LiveTracking
+                          request={request}
+                          donation={request.donation}
+                          role="provider"
+                        />
+                      )}
                   </article>
                 );
               })}
