@@ -1,4 +1,5 @@
 import DonationLocation from "../components/DonationLocation";
+import LiveTracking from "../components/LiveTracking";
 import React, { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useSelector } from "react-redux";
@@ -437,9 +438,20 @@ export default function NGODashboard() {
                         · Requested {formattedDate}
                       </small>
 
-                      {request.donation && (
-                        <DonationLocation donation={request.donation} />
-                      )}
+                      {/* Map is only useful while pickup is still possible */}
+                      {request.donation &&
+                        ["Requested", "Accepted"].includes(
+                          request.displayStatus,
+                        ) && <DonationLocation donation={request.donation} />}
+
+                      {request.displayStatus === "Accepted" &&
+                        request.donation && (
+                          <LiveTracking
+                            request={request}
+                            donation={request.donation}
+                            role="ngo"
+                          />
+                        )}
                     </div>
 
                     <div className="request-item-status-actions">
