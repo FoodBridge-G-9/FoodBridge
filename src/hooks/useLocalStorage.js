@@ -28,35 +28,31 @@ export function useLocalStorage(key, initialValue) {
     setValue(readValue());
   }, [readValue]);
 
+  // Keep the latest value in a ref so persisting (a side effect) happens
+  // outside React's state updater, which must stay pure.
+  const valueRef = useRef(value);
+  valueRef.current = value;
+
   const setAndPersistValue = useCallback(
     (nextValue) => {
-      setValue((currentValue) => {
-        const resolvedValue =
-          typeof nextValue === "function"
-            ? nextValue(currentValue)
-            : nextValue;
+      const resolvedValue =
+        typeof nextValue === "function"
+          ? nextValue(valueRef.current)
+          : nextValue;
 
-        try {
-          window.localStorage.setItem(
-            key,
-            JSON.stringify(resolvedValue)
-          );
+      valueRef.current = resolvedValue;
+      setValue(resolvedValue);
 
-          // Notify other hook instances in the same tab.
-          window.dispatchEvent(
-            new CustomEvent(LOCAL_STORAGE_EVENT, {
-              detail: { key },
-            })
-          );
-        } catch (error) {
-          console.warn(
-            `Could not save localStorage key "${key}".`,
-            error
-          );
-        }
+      try {
+        window.localStorage.setItem(key, JSON.stringify(resolvedValue));
 
-        return resolvedValue;
-      });
+        // Notify other hook instances in the same tab.
+        window.dispatchEvent(
+          new CustomEvent(LOCAL_STORAGE_EVENT, { detail: { key } })
+        );
+      } catch (error) {
+        console.warn(`Could not save localStorage key "${key}".`, error);
+      }
     },
     [key]
   );

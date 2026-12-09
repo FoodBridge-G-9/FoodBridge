@@ -12,6 +12,7 @@ import FoodDetails from "./pages/FoodDetails";
 import Login from "./pages/Login";
 import ProviderDashboard from "./pages/ProviderDashboard";
 import NGODashboard from "./pages/NGODashboard";
+import Notifications from "./pages/Notifications";
 import NotFound from "./pages/NotFound";
 
 export default function App() {
@@ -31,6 +32,10 @@ export default function App() {
             element={<FoodDetails />}
           />
           <Route path="login" element={<Login onLogin={login} />} />
+
+          <Route element={<ProtectedRoute />}>
+            <Route path="notifications" element={<Notifications />} />
+          </Route>
 
          <Route element={<ProtectedRoute allowedRole="provider" />}>
             <Route

@@ -26,6 +26,7 @@ export default function FoodCard({
   donation,
   disabled = false,
   statusLabel: customStatusLabel,
+  distanceLabel,
 }) {
   const [reviews] = useLocalStorage(STORAGE_KEYS.reviews, []);
   const rating = getProviderRatingSummary(reviews, donation.providerId);
@@ -85,6 +86,9 @@ export default function FoodCard({
             📦 {donation.quantity} {donation.unit}
           </span>
           <span>📍 {donation.location}</span>
+          {distanceLabel && (
+            <span className="food-distance">🧭 {distanceLabel}</span>
+          )}
         </div>
 
         <div className="food-deadline-row">

@@ -25,6 +25,7 @@ const pinIcon = (emoji, cls) =>
 
 const providerIcon = pinIcon("🍽️", "lt-provider");
 const ngoIcon = pinIcon("🚚", "lt-ngo");
+const providerLiveIcon = pinIcon("🧑‍🍳", "lt-provider-live");
 
 function FitBounds({ points }) {
   const map = useMap();
@@ -59,6 +60,7 @@ export default function LiveTracking({ request, donation, role }) {
   const track = all[requestId];
   const [error, setError] = useState("");
   const watchRef = useRef(null);
+  const provWatchRef = useRef(null);
   const simRef = useRef(null);
   const lastRouteFetch = useRef({ t: 0, pos: null });
   const [, tick] = useState(0);
@@ -81,6 +83,8 @@ export default function LiveTracking({ request, donation, role }) {
   const stopSources = useCallback(() => {
     if (watchRef.current != null) navigator.geolocation?.clearWatch(watchRef.current);
     if (simRef.current) clearInterval(simRef.current);
+    if (provWatchRef.current != null) navigator.geolocation?.clearWatch(provWatchRef.current);
+    provWatchRef.current = null;
     watchRef.current = null;
     simRef.current = null;
   }, []);
@@ -194,6 +198,40 @@ export default function LiveTracking({ request, donation, role }) {
     }, 1000);
   };
 
+  // Provider shares their own live position (e.g. staff stepping out to hand over food).
+  const startProviderShare = () => {
+    setError("");
+    if (!navigator.geolocation) {
+      setError("This browser doesn't support location sharing.");
+      return;
+    }
+    if (provWatchRef.current != null) navigator.geolocation.clearWatch(provWatchRef.current);
+    provWatchRef.current = navigator.geolocation.watchPosition(
+      (p) =>
+        patch({
+          providerPosition: { lat: p.coords.latitude, lng: p.coords.longitude },
+          providerUpdatedAt: Date.now(),
+          providerSharing: true,
+        }),
+      (e) => {
+        setError(
+          e.code === e.PERMISSION_DENIED
+            ? "Location permission denied. Allow it in browser settings."
+            : "Couldn't get your location. Please try again.",
+        );
+        stopProviderShare();
+      },
+      { enableHighAccuracy: true, maximumAge: 2000, timeout: 20000 },
+    );
+    patch({ providerSharing: true });
+  };
+
+  const stopProviderShare = () => {
+    if (provWatchRef.current != null) navigator.geolocation?.clearWatch(provWatchRef.current);
+    provWatchRef.current = null;
+    patch({ providerSharing: false, providerPosition: null });
+  };
+
   const stopTrip = () => {
     stopSources();
     patch({ status: "idle", position: null, route: null });
@@ -219,11 +257,12 @@ export default function LiveTracking({ request, donation, role }) {
     );
   }
 
-  const points = [dest, ...(track?.position ? [track.position] : [])];
+  const providerLive = track?.providerSharing && track?.providerPosition;
+  const points = [dest, ...(track?.position ? [track.position] : []), ...(providerLive ? [track.providerPosition] : [])];
   const route = track?.route?.map((p) => [p.lat, p.lng]);
 
   return (
-    <section className="live-tracking">
+    <section className="live-tracking" id={`tracking-${requestId}`}>
       <header className="lt-head">
         <div>
           <h3>
@@ -264,6 +303,9 @@ export default function LiveTracking({ request, donation, role }) {
           />
           {route && <Polyline positions={route} pathOptions={{ color: "#2f7d4f", weight: 5, opacity: 0.85 }} />}
           <Marker position={[dest.lat, dest.lng]} icon={providerIcon} />
+          {providerLive && (
+            <Marker position={[track.providerPosition.lat, track.providerPosition.lng]} icon={providerLiveIcon} />
+          )}
           {track?.position && (
             <Marker position={[track.position.lat, track.position.lng]} icon={ngoIcon} />
           )}
@@ -272,11 +314,31 @@ export default function LiveTracking({ request, donation, role }) {
         {stale && <div className="lt-stale">Signal lost · last seen {secondsAgo}s ago</div>}
       </div>
 
+      {providerLive && (
+        <small className="lt-updated">
+          <span className="lt-pulse" /> {request.providerName || donation?.provider || "The provider"} is sharing their live location (🧑‍🍳)
+        </small>
+      )}
+
       {live && secondsAgo != null && (
         <small className="lt-updated">
           <span className="lt-pulse" /> Updated {secondsAgo < 5 ? "just now" : `${secondsAgo}s ago`}
           {track.mode === "demo" ? " · demo trip" : ""}
         </small>
+      )}
+
+      {role === "provider" && stage < 3 && (
+        <div className="lt-actions">
+          {track?.providerSharing ? (
+            <button type="button" className="button button-secondary" onClick={stopProviderShare}>
+              Stop sharing my location
+            </button>
+          ) : (
+            <button type="button" className="button button-primary" onClick={startProviderShare}>
+              Share my live location
+            </button>
+          )}
+        </div>
       )}
 
       {role === "ngo" && (
