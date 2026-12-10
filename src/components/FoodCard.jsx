@@ -22,7 +22,7 @@ function getStatusLabel(donation) {
 }
 
 
-export default function FoodCard({
+function FoodCard({
   donation,
   disabled = false,
   statusLabel: customStatusLabel,
@@ -122,3 +122,6 @@ export default function FoodCard({
     </article>
   );
 }
+
+// Memoised: cards only re-render when their own props change.
+export default React.memo(FoodCard);

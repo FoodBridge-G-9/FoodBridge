@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useSessionContext } from "../context/SessionContext";
 import { useNotifications } from "../hooks/useNotifications";
+import Tabs from "../components/ui/Tabs";
 import { formatNotificationTime, groupByDay } from "../utils/notifications";
 
 export default function Notifications() {
@@ -34,23 +35,15 @@ export default function Notifications() {
         </div>
 
         <div className="notification-page-toolbar">
-          <div className="status-filter-bar" role="tablist" aria-label="Filter notifications">
-            {[
-              ["all", `All (${items.length})`],
-              ["unread", `Unread (${unread.length})`],
-            ].map(([value, label]) => (
-              <button
-                key={value}
-                type="button"
-                role="tab"
-                aria-selected={filter === value}
-                className={`status-filter-btn ${filter === value ? "active" : ""}`}
-                onClick={() => setFilter(value)}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+          <Tabs
+            label="Filter notifications"
+            value={filter}
+            onChange={setFilter}
+            tabs={[
+              { value: "all", label: `All (${items.length})` },
+              { value: "unread", label: `Unread (${unread.length})` },
+            ]}
+          />
 
           {unread.length > 0 && (
             <button type="button" className="notification-markall" onClick={markAllRead}>
