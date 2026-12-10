@@ -4741,3 +4741,258 @@ button.verification-button:focus-visible {
 .notification-dropdown .notification-item p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.45; }
 :root[data-theme="light"] .notification-dropdown .notification-item:hover,
 :root[data-theme="light"] .notification-dropdown .notification-item:focus-visible { background: rgba(20, 133, 93, 0.08); }
+
+/* ===== Notification dropdown extras ===== */
+.notification-dropdown .notification-item small { color: var(--muted); font-size: 11px; opacity: .8; }
+.notification-dropdown .notification-footer {
+  display: block; padding: 12px 16px; border-top: 1px solid var(--border);
+  color: var(--mint); font-size: 13px; font-weight: 700; text-align: center; text-decoration: none;
+}
+.notification-dropdown .notification-footer:hover,
+.notification-dropdown .notification-footer:focus-visible { background: rgba(124,247,197,.08); outline: none; }
+
+/* ===== Notifications page ===== */
+.notification-page { max-width: 780px; }
+.notification-page-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; margin-bottom: 18px; }
+.notification-page-header h1 { margin: 4px 0 6px; }
+.notification-page-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }
+.notification-group { margin-bottom: 22px; }
+.notification-group h2 { margin: 0 0 8px; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.notification-group ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.notification-row {
+  display: grid; grid-template-columns: 10px 1fr auto; gap: 12px; align-items: start; width: 100%;
+  padding: 14px 16px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface);
+  color: var(--text); text-align: left; font: inherit; cursor: pointer; transition: background .15s, border-color .15s;
+}
+.notification-row:hover, .notification-row:focus-visible { background: rgba(124,247,197,.07); border-color: var(--mint); outline: none; }
+.notification-row-dot { width: 8px; height: 8px; margin-top: 6px; border-radius: 50%; background: transparent; }
+.notification-row.is-unread .notification-row-dot { background: var(--mint); }
+.notification-row-copy { display: grid; gap: 3px; min-width: 0; }
+.notification-row-copy strong { font-size: 14px; }
+.notification-row-copy span { color: var(--muted); font-size: 13px; line-height: 1.45; }
+.notification-row time { color: var(--muted); font-size: 12px; white-space: nowrap; }
+.notification-row.is-read { background: transparent; }
+.notification-row.is-read .notification-row-copy strong { font-weight: 500; color: var(--muted); }
+.notification-row.kind-declined .notification-row-copy strong,
+.notification-row.kind-expired .notification-row-copy strong { color: #ff8a7a; }
+.notification-page-empty { text-align: center; padding: 48px 16px; color: var(--muted); border: 1px dashed var(--border); border-radius: 16px; }
+.notification-page-empty span { font-size: 32px; }
+@media (max-width: 560px) { .notification-row { grid-template-columns: 10px 1fr; } .notification-row time { grid-column: 2; } }
+
+/* ===== Active pickup banner ===== */
+.pickup-banner {
+  position: sticky; top: 0; z-index: 900; display: flex; align-items: center; gap: 12px;
+  padding: 10px 16px; background: var(--primary); color: var(--primary-contrast); font-size: 14px;
+}
+.pickup-banner p { margin: 0; flex: 1; min-width: 0; }
+.pickup-banner p span { opacity: .85; }
+.pickup-banner button {
+  border: 0; border-radius: 999px; padding: 6px 14px; background: var(--primary-contrast);
+  color: var(--primary); font-weight: 700; cursor: pointer; white-space: nowrap;
+}
+.pickup-banner button:hover, .pickup-banner button:focus-visible { filter: brightness(1.25); outline: none; }
+.pickup-banner .lt-pulse { background: var(--primary-contrast); flex-shrink: 0; }
+.pickup-banner.is-arrived { background: #ffd666; color: #3a2b00; }
+.pickup-banner.is-arrived button { background: #3a2b00; color: #ffd666; }
+@media (max-width: 560px) { .pickup-banner { font-size: 13px; padding: 8px 12px; } }
+
+/* ===== Rating prompt ===== */
+.rate-prompt {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-bottom: 18px;
+  padding: 14px 18px; border: 1px solid var(--mint); border-radius: 14px; background: rgba(124,247,197,.08);
+}
+.rate-prompt-copy { display: grid; gap: 2px; flex: 1 1 240px; min-width: 0; }
+.rate-prompt-copy span { color: var(--muted); font-size: 13px; }
+.rate-prompt-stars { display: flex; gap: 2px; }
+.rate-prompt-stars button {
+  border: 0; background: transparent; color: var(--muted); font-size: 28px; line-height: 1;
+  cursor: pointer; padding: 2px 3px; transition: color .15s, transform .15s;
+}
+.rate-prompt-stars button:hover, .rate-prompt-stars button:focus-visible { color: #ffc83d; transform: scale(1.15); outline: none; }
+.rate-prompt-stars:hover button { color: #ffc83d; }
+.rate-prompt-stars button:hover ~ button { color: var(--muted); }
+.rate-prompt-actions { display: flex; gap: 14px; }
+.rate-prompt-actions .text-link { background: none; border: 0; cursor: pointer; font: inherit; padding: 0; }
+
+/* ===== Distance sorting ===== */
+.distance-note { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 0 0 14px; color: var(--muted); font-size: 13px; }
+.distance-note .text-link { background: none; border: 0; cursor: pointer; font: inherit; padding: 0; }
+.food-distance { color: var(--mint); font-weight: 600; }
+
+/* ===== Provider live marker ===== */
+.lt-provider-live { border-color: #7a5af8; }
+
+/* ===== Theme toggle ===== */
+.theme-toggle {
+  display: inline-grid; place-items: center; width: 40px; height: 40px; flex-shrink: 0;
+  border: 1px solid var(--border); border-radius: 50%; background: transparent;
+  color: var(--text); cursor: pointer; transition: color .2s, border-color .2s, background .2s;
+}
+.theme-toggle:hover, .theme-toggle:focus-visible { color: var(--mint); border-color: var(--mint); outline: none; }
+:root[data-theme="light"] .pickup-banner { background: var(--green-600); color: #fff; }
+:root[data-theme="light"] .pickup-banner button { background: #fff; color: var(--green-700); }
+:root[data-theme="light"] .pickup-banner.is-arrived { background: #ffd666; color: #3a2b00; }
+:root[data-theme="light"] .rate-prompt { background: var(--green-50); }
+:root[data-theme="light"] .notification-row:hover,
+:root[data-theme="light"] .notification-row:focus-visible { background: var(--green-50); }
+:root[data-theme="light"] .notification-row.kind-declined .notification-row-copy strong,
+:root[data-theme="light"] .notification-row.kind-expired .notification-row-copy strong { color: #b3261e; }
+:root[data-theme="light"] .live-tracking { background: var(--surface); border-color: var(--border); }
+:root[data-theme="light"] .lt-eta { background: var(--green-50); }
+:root[data-theme="light"] .lt-eta strong { color: var(--green-700); }
+:root[data-theme="light"] .lt-steps li.done { color: var(--green-700); }
+:root[data-theme="light"] .lt-marker { background: #fff; }
+.live-tracking { background: var(--surface); border-color: var(--border); color: var(--text); }
+.lt-eta { background: rgba(124,247,197,.12); }
+.lt-eta strong { color: var(--mint); }
+.lt-steps li.done { color: var(--mint); }
+.lt-marker { background: #fff; }
+
+/* =====================================================================
+   Fixes round 3 (final overrides)
+   ===================================================================== */
+
+/* ---- Auth: consistent Back buttons (signup, verification, forgot password) ---- */
+button.signup-back-button,
+button.verification-back-button,
+button.auth-back-button {
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  width: 100%; min-height: 48px; margin-top: 14px !important; padding: 0 18px;
+  background: transparent !important; color: var(--text) !important;
+  border: 1px solid var(--border) !important; border-radius: 12px;
+  font: inherit; font-size: .95rem; font-weight: 700; cursor: pointer; box-shadow: none;
+  transition: border-color .2s, color .2s, background .2s;
+}
+button.signup-back-button:hover,
+button.verification-back-button:hover,
+button.auth-back-button:hover,
+button.signup-back-button:focus-visible,
+button.verification-back-button:focus-visible,
+button.auth-back-button:focus-visible {
+  border-color: var(--mint) !important; color: var(--mint) !important;
+  background: color-mix(in srgb, var(--mint) 9%, transparent) !important; outline: none; transform: none;
+}
+
+/* ---- Light theme: form fields, filters, suggestions ---- */
+:root[data-theme="light"] .dashboard-panel .form-field input:not([type="file"]),
+:root[data-theme="light"] .dashboard-panel .form-field select,
+:root[data-theme="light"] .dashboard-panel .form-field textarea {
+  background: #fff; color: var(--text); border-color: #bcd8b0;
+}
+:root[data-theme="light"] .dashboard-panel .form-field input:not([type="file"]):focus,
+:root[data-theme="light"] .dashboard-panel .form-field select:focus,
+:root[data-theme="light"] .dashboard-panel .form-field textarea:focus {
+  background: #fff; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(54, 133, 20, .15);
+}
+:root[data-theme="light"] .dashboard-panel .form-field select option { background: #fff; color: var(--text); }
+:root[data-theme="light"] .dashboard-panel .form-field input[type="file"] { background: #fff; color: var(--text); }
+:root[data-theme="light"] .search-panel-filters .filter-field select,
+:root[data-theme="light"] .search-panel select,
+:root[data-theme="light"] .search-panel input {
+  background-color: #fff; color: var(--text); border-color: #bcd8b0;
+}
+:root[data-theme="light"] .search-panel-filters .filter-field select:hover,
+:root[data-theme="light"] .search-panel select:hover { background-color: var(--green-50); border-color: var(--primary); }
+:root[data-theme="light"] .search-panel select option { background: #fff; color: var(--text); }
+:root[data-theme="light"] .restaurant-suggestions { background: #fff; border-color: var(--border); box-shadow: 0 14px 32px rgba(17, 44, 7, .15); }
+:root[data-theme="light"] .urgent-only-control { background: #fff; }
+
+/* ---- Light theme: expired / unavailable food cards ---- */
+:root[data-theme="light"] .food-card-unavailable {
+  opacity: 1; filter: none; background: #f3f6f1; border-color: #d6ddd2; box-shadow: none;
+}
+:root[data-theme="light"] .food-card-unavailable:hover { opacity: 1; }
+:root[data-theme="light"] .food-card-unavailable .food-card-visual { filter: grayscale(.9); opacity: .7; }
+:root[data-theme="light"] .food-card-unavailable h3,
+:root[data-theme="light"] .food-card-unavailable .food-provider { color: #4f5a4b; }
+:root[data-theme="light"] .food-card-unavailable .food-meta,
+:root[data-theme="light"] .food-card-unavailable .food-provider-rating { color: #6b7667; }
+:root[data-theme="light"] .food-card-unavailable .tag { background: #e4e9e0; color: #4f5a4b; }
+:root[data-theme="light"] .food-details-disabled .details-content { opacity: .85; }
+
+/* ---- "View listing" now sits under the food/NGO name on both dashboards ---- */
+.request-item-link { justify-self: start; display: inline-block; margin-top: 2px; font-size: .88rem; }
+
+/* ---- Notifications page: same width as the navbar ---- */
+.notification-page { max-width: none; }
+.notification-page-header { align-items: flex-end; }
+.notification-row { padding: 16px 20px; }
+
+/* ---- Pickup banner: floating at the bottom so it never covers the bell menu ---- */
+.pickup-banner {
+  position: fixed; top: auto; bottom: 14px; left: 50%; transform: translateX(-50%);
+  width: min(640px, calc(100% - 24px)); z-index: 900; border-radius: 16px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .35);
+}
+body.has-pickup-banner { padding-bottom: 84px; }
+
+/* ---- Navbar: bell + theme toggle live in the header bar on every screen ---- */
+.nav-tools { display: flex; align-items: center; gap: 10px; }
+.desktop-nav-action { margin-left: 4px; }
+.main-nav .mobile-only-link { display: none; }
+.notification-wrapper { align-self: center; }
+
+@media (max-width: 760px) {
+  .nav-inner { gap: 10px; }
+  .nav-tools { margin-left: auto; }
+  .main-nav { margin-left: 0; }
+  .main-nav .mobile-only-link { display: block; }
+  .main-nav .mobile-only-link.active { color: var(--mint); }
+
+  /* The header is the containing block (backdrop-filter), so this spans the screen */
+  .notification-dropdown {
+    position: fixed; top: calc(100% + 8px); left: 12px; right: 12px;
+    width: auto; max-width: none; max-height: calc(100dvh - 110px);
+  }
+  .notification-page-header { align-items: flex-start; }
+}
+
+/* ---- Light theme: Find Food search/urgent card, NGO pickup-location card ---- */
+:root[data-theme="light"] .search-panel-top .search-field,
+:root[data-theme="light"] .search-panel-top .urgent-only-control { background: #fff; border-color: #bcd8b0; }
+:root[data-theme="light"] .search-panel-top .search-field input { color: var(--text); }
+:root[data-theme="light"] .search-panel-top .search-field:focus-within { border-color: var(--primary); }
+:root[data-theme="light"] .urgent-only-switch { background: #d5e3cf; border-color: #bcd8b0; }
+:root[data-theme="light"] .urgent-only-switch::after { background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25); }
+:root[data-theme="light"] .urgent-only-control input:checked + .urgent-only-switch { background: var(--primary); border-color: var(--primary); }
+:root[data-theme="light"] .urgent-only-control input:checked + .urgent-only-switch::after { background: #fff; }
+
+:root[data-theme="light"] .donation-location {
+  background: #fff; border-color: var(--border); box-shadow: 0 8px 24px rgba(17, 44, 7, .08); color: var(--text);
+}
+:root[data-theme="light"] .donation-location-icon { background: var(--green-50); border-color: var(--border); }
+:root[data-theme="light"] .donation-location-heading h3 { color: var(--text); }
+:root[data-theme="light"] .donation-location-heading p { color: var(--muted); }
+:root[data-theme="light"] .donation-location-map iframe { border-color: var(--border); }
+:root[data-theme="light"] .ngo-route-section { background: var(--green-50); border-color: var(--border); }
+:root[data-theme="light"] .ngo-route-section h3 { color: var(--text); }
+:root[data-theme="light"] .ngo-route-section > p { color: var(--muted); }
+:root[data-theme="light"] .ngo-route-details { background: #fff; border-color: var(--border); }
+:root[data-theme="light"] .ngo-route-details p { color: var(--text); }
+:root[data-theme="light"] .ngo-route-details strong { color: var(--primary); }
+:root[data-theme="light"] .donation-location-unavailable { background: var(--green-50); border-color: var(--border); color: var(--text); }
+:root[data-theme="light"] .donation-location-unavailable small { color: var(--muted); }
+:root[data-theme="light"] .donation-directions-button,
+:root[data-theme="light"] .ngo-route-section .donation-directions-button { background: var(--primary); color: #fff !important; }
+
+/* ---- Header icon buttons: same size, circular, both themes ---- */
+.nav-tools .theme-toggle,
+.nav-tools .notification-button { width: 42px !important; height: 42px !important; min-height: 0 !important; aspect-ratio: 1; padding: 0; border-radius: 50%; display: inline-grid; place-items: center; }
+.nav-tools .notification-button { background: transparent; border: 1px solid var(--border); color: var(--text); }
+.nav-tools .notification-button:hover { color: var(--mint); border-color: var(--mint); background: transparent; transform: none; }
+
+:root[data-theme="light"] .donation-location-map a,
+:root[data-theme="light"] .donation-location-map .text-link { color: var(--primary); }
+
+/* An old merge left dropdown styles (width, border, background) on the bell icon span. Reset it. */
+.notification-button .notification-icon {
+  display: grid; place-items: center; width: auto !important; height: auto;
+  border: 0 !important; border-radius: 0; background: transparent !important;
+  box-shadow: none !important; overflow: visible; font-size: 19px; line-height: 1;
+}
+
+/* Footer is always dark: keep its logo text readable in the light theme */
+:root[data-theme="light"] .site-footer .logo,
+:root[data-theme="light"] footer .logo { color: #f2fff8; }
+:root[data-theme="light"] .site-footer .logo,
+:root[data-theme="light"] .site-footer .logo span { color: #f2fff8 !important; }

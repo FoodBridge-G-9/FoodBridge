@@ -3,6 +3,7 @@ import FoodCard from "../components/FoodCard";
 import SectionHeading from "../components/SectionHeading";
 import { useSelector } from "react-redux";
 import { parseDeadline } from "../utils/donationUtils";
+import { haversine, formatDistance } from "../utils/tracking";
 import { useLocalStorage } from "../hooks/useLocalStorage";
 import { useSessionContext } from "../context/SessionContext";
 import { STORAGE_KEYS } from "../utils/storage";
@@ -17,6 +18,7 @@ const SORT_OPTIONS = [
   { value: "quantity-desc", label: "Most quantity" },
   { value: "name-asc", label: "Name (A–Z)" },
   { value: "rating-desc", label: "Provider rating: highest first" },
+  { value: "distance", label: "Nearest to me" },
 ];
 
 export default function FoodList() {
@@ -26,13 +28,63 @@ export default function FoodList() {
   const [reviews] = useLocalStorage(STORAGE_KEYS.reviews, []);
   const [requests] = useLocalStorage(STORAGE_KEYS.requests, []);
 
-  const [search, setSearch] = useState("");
-  const [category, setCategory] = useState("All");
-  const [foodType, setFoodType] = useState("All");
-  const [location, setLocation] = useState("All");
-  const [sortBy, setSortBy] = useState("urgent");
-  const [showUrgentOnly, setShowUrgentOnly] = useState(false);
+  // Filters are remembered across refreshes (per browser).
+  const [search, setSearch] = useLocalStorage("foodbridge-find-search", "");
+  const [category, setCategory] = useLocalStorage("foodbridge-find-category", "All");
+  const [foodType, setFoodType] = useLocalStorage("foodbridge-find-foodtype", "All");
+  const [location, setLocation] = useLocalStorage("foodbridge-find-location", "All");
+  const [sortBy, setSortBy] = useLocalStorage("foodbridge-find-sort", "urgent");
+  const [showUrgentOnly, setShowUrgentOnly] = useLocalStorage(
+    "foodbridge-find-urgent",
+    false,
+  );
   const [now, setNow] = useState(Date.now());
+  const [myPos, setMyPos] = useState(null);
+  const [geoMsg, setGeoMsg] = useState("");
+  const [geoLoading, setGeoLoading] = useState(false);
+
+  const requestLocation = () => {
+    if (!navigator.geolocation) {
+      setGeoMsg("Your browser doesn't support location access.");
+      return;
+    }
+    setGeoLoading(true);
+    setGeoMsg("");
+    navigator.geolocation.getCurrentPosition(
+      (p) => {
+        setMyPos({ lat: p.coords.latitude, lng: p.coords.longitude });
+        setGeoLoading(false);
+      },
+      (e) => {
+        setGeoMsg(
+          e.code === e.PERMISSION_DENIED
+            ? "Location permission denied — allow it in browser settings to sort by distance."
+            : "Couldn't detect your location. Please try again.",
+        );
+        setGeoLoading(false);
+        setSortBy((cur) => (cur === "distance" ? "urgent" : cur));
+      },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 },
+    );
+  };
+
+  // "Nearest to me" needs a fresh GPS fix after a refresh.
+  useEffect(() => {
+    if (sortBy === "distance" && !myPos) requestLocation();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handleSortChange = (value) => {
+    setSortBy(value);
+    if (value === "distance" && !myPos) requestLocation();
+  };
+
+  const distanceOf = (donation) => {
+    const lat = Number(donation?.coordinates?.latitude);
+    const lng = Number(donation?.coordinates?.longitude);
+    if (!myPos || donation?.coordinates?.latitude == null || !Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+    return haversine(myPos, { lat, lng });
+  };
 
   useEffect(() => {
     const intervalId = window.setInterval(() => setNow(Date.now()), 30_000);
@@ -121,6 +173,11 @@ export default function FoodList() {
           new Date(b.createdAt || 0).getTime() -
           new Date(a.createdAt || 0).getTime(),
       );
+    } else if (sortBy === "distance") {
+      // Listings without coordinates go last.
+      sorted.sort(
+        (a, b) => (distanceOf(a) ?? Infinity) - (distanceOf(b) ?? Infinity),
+      );
     } else if (sortBy === "rating-desc") {
       sorted.sort((a, b) => {
         const ratingA = getProviderRatingSummary(reviews, a.providerId);
@@ -148,6 +205,7 @@ export default function FoodList() {
     showUrgentOnly,
     now,
     reviews,
+    myPos,
   ]);
 
   const resetFilters = () => {
@@ -266,7 +324,7 @@ export default function FoodList() {
                 <span className="filter-field-label">Sort by</span>
                 <select
                   value={sortBy}
-                  onChange={(event) => setSortBy(event.target.value)}
+                  onChange={(event) => handleSortChange(event.target.value)}
                 >
                   {SORT_OPTIONS.map((option) => (
                     <option key={option.value} value={option.value}>
@@ -277,6 +335,22 @@ export default function FoodList() {
               </label>
             </div>
           </div>
+
+          {(sortBy === "distance" || geoMsg) && (
+            <p className="distance-note" role="status">
+              {geoLoading
+                ? "Detecting your location…"
+                : geoMsg ||
+                  (myPos
+                    ? "Sorted by distance from your current location."
+                    : "")}
+              {!geoLoading && !myPos && (
+                <button type="button" className="text-link" onClick={requestLocation}>
+                  Use my location
+                </button>
+              )}
+            </p>
+          )}
 
           <div className="section-heading-row list-heading-row">
             <SectionHeading
@@ -330,6 +404,11 @@ export default function FoodList() {
                 return (
                   <FoodCard
                     donation={donation}
+                    distanceLabel={
+                      distanceOf(donation) != null
+                        ? `${formatDistance(distanceOf(donation))} away`
+                        : undefined
+                    }
                     key={donation.id}
                     disabled={disabled}
                     statusLabel={

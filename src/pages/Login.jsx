@@ -3,6 +3,7 @@ import React, { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { demoNGOs } from "../data/donations";
 import { makeUserId } from "../utils/storage";
+import { createCredentials, verifyPassword } from "../utils/auth";
 
 const AUTH_KEY = "foodbridge-users-v1";
 
@@ -92,7 +93,7 @@ const [resetConfirmPassword, setResetConfirmPassword] = useState("");
     navigate(destination || dashboard, { replace: true });
   };
 
-  const handleLogin = (event) => {
+  const handleLogin = async (event) => {
     event.preventDefault();
     clearMessages();
 
@@ -105,13 +106,23 @@ const [resetConfirmPassword, setResetConfirmPassword] = useState("");
 
     const normalizedEmail = email.trim().toLowerCase();
 
-    const user = users.find(
+    const candidate = users.find(
       (item) =>
-        (item.email || "").trim().toLowerCase() ===
-          normalizedEmail &&
-        item.password === password &&
+        (item.email || "").trim().toLowerCase() === normalizedEmail &&
         item.role === role
     );
+
+    const user =
+      candidate && (await verifyPassword(candidate, password))
+        ? candidate
+        : null;
+
+    // Upgrade legacy plain-text accounts to hashed credentials.
+    if (user && !user.passwordHash) {
+      const { password: _plain, ...rest } = user;
+      const upgraded = { ...rest, ...(await createCredentials(password)) };
+      saveUsers(users.map((u) => (u.id === user.id && u.email === user.email ? upgraded : u)));
+    }
 
     if (!user) {
       const accountExists = users.some(
@@ -143,7 +154,7 @@ const [resetConfirmPassword, setResetConfirmPassword] = useState("");
   };
 
   
-const handlePasswordReset = (event) => {
+const handlePasswordReset = async (event) => {
   event.preventDefault();
   clearMessages();
 
@@ -188,9 +199,10 @@ const handlePasswordReset = (event) => {
   }
 
   const updatedUsers = [...users];
+  const { password: _old, ...resetUser } = updatedUsers[userIndex];
   updatedUsers[userIndex] = {
-    ...updatedUsers[userIndex],
-    password: resetPassword,
+    ...resetUser,
+    ...(await createCredentials(resetPassword)),
   };
 
   saveUsers(updatedUsers);
@@ -204,7 +216,7 @@ const handlePasswordReset = (event) => {
   setMessage("Password reset successfully! You can now log in.");
 };
 
-  const handleSignup = (event) => {
+  const handleSignup = async (event) => {
     event.preventDefault();
     clearMessages();
 
@@ -268,21 +280,21 @@ if (!passwordPattern.test(password)) {
       return;
     }
 
-    // Prevent duplicate accounts for the same restaurant/NGO.
-    const sameOrganization = users.some(
+    // Restaurants can have several branches (e.g. "Leaflet" in Pune and
+    // Mumbai), and provider ids are unique, so only the email must be unique.
+    // NGO ids are built from the name, so duplicate NGO names stay blocked.
+    const sameOrganization =
+      role === "ngo" &&
+      users.some(
       (item) =>
         item.role === role &&
         (item.restaurantName || item.name || "")
           .trim()
           .toLowerCase() === name.trim().toLowerCase()
-    );
+      );
 
     if (sameOrganization) {
-      setError(
-        role === "provider"
-          ? "This restaurant already has an account. Please log in."
-          : "This organization already has an account. Please log in."
-      );
+      setError("This organization already has an account. Please log in.");
       return;
     }
 
@@ -292,7 +304,7 @@ if (!passwordPattern.test(password)) {
       id: account.id,
       name: account.name,
       email: email.trim(),
-      password,
+      ...(await createCredentials(password)),
       role,
       ...(role === "provider" && {
         licenseVerificationStatus: "demo-verified",
@@ -586,8 +598,11 @@ if (!passwordPattern.test(password)) {
         setNgoVerificationStatus("idle");
         setNgoUploadError("");
       }}
-      placeholder="Enter registration number"
+      placeholder="e.g. DEMO_NGO-001"
     />
+    <p className="form-hint">
+      Demo only: any registration number works, for example DEMO_NGO-001.
+    </p>
 
     <label htmlFor="ngo-location" className="verification-label">
       Organization Location
@@ -936,7 +951,7 @@ if (!passwordPattern.test(password)) {
 
     <button
       type="button"
-      className="button button-full"
+      className="button button-full auth-back-button"
       onClick={() => {
         setForgotMode(false);
         clearMessages();

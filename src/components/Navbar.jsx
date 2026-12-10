@@ -1,13 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { NavLink, useNavigate } from "react-router-dom";
-import { useSelector } from "react-redux";
+import { Link, NavLink, useNavigate } from "react-router-dom";
 import Logo from "./Logo";
 import Button from "./Button";
+import ThemeToggle from "./ThemeToggle";
 import { useSessionContext } from "../context/SessionContext";
-import { useLocalStorage } from "../hooks/useLocalStorage";
-import { STORAGE_KEYS } from "../utils/storage";
+import { useNotifications } from "../hooks/useNotifications";
+import { formatNotificationTime } from "../utils/notifications";
 
-const READ_KEY = "foodbridge-read-notifications-v1";
 const AUTO_CLOSE_MS = 8000;
 
 export default function Navbar() {
@@ -16,10 +15,8 @@ export default function Navbar() {
   const [notificationsOpen, setNotificationsOpen] = useState(false);
 
   const navigate = useNavigate();
-  const donations = useSelector((state) => state.donations.items);
-  const [requests] = useLocalStorage(STORAGE_KEYS.requests, []);
 
-  const [readIds, setReadIds] = useLocalStorage(READ_KEY, []);
+  const { unread, markRead, markAllRead } = useNotifications(session);
   const [hovering, setHovering] = useState(false);
   const wrapperRef = useRef(null);
 
@@ -35,122 +32,18 @@ export default function Navbar() {
   const dashboardPath =
     session?.role === "provider" ? "/provider/dashboard" : "/ngo/dashboard";
 
-  // Provider's donations
-  const myDonations = useMemo(
-    () =>
-      donations.filter(
-        (donation) => String(donation.providerId) === String(session?.id),
-      ),
-    [donations, session?.id],
-  );
-
-  const myDonationIds = useMemo(
-    () => new Set(myDonations.map((donation) => String(donation.id))),
-    [myDonations],
-  );
-
-  // Requests received by this provider
-  const incomingRequests = useMemo(
-    () =>
-      requests
-        .filter((request) => myDonationIds.has(String(request.donationId)))
-        .sort(
-          (a, b) =>
-            new Date(b.createdAt || 0).getTime() -
-            new Date(a.createdAt || 0).getTime(),
-        ),
-    [requests, myDonationIds],
-  );
-
-  const activeRequests = useMemo(
-    () =>
-      incomingRequests.filter((request) => {
-        if (request.status !== "Requested") return false;
-
-        const donation = myDonations.find(
-          (item) => String(item.id) === String(request.donationId),
-        );
-
-        return donation && donation.status === "Available";
-      }),
-    [incomingRequests, myDonations],
-  );
-
-  // Accepted/declined requests belonging to this NGO
-  const ngoNotifications = useMemo(
-    () =>
-      requests
-        .filter(
-          (request) =>
-            String(request.ngoId) === String(session?.id),
-        )
-        .map((request) => {
-          const donation = donations.find(
-            (item) =>
-              String(item.id) === String(request.donationId),
-          );
-
-          const expired =
-            donation?.status === "Expired" ||
-            (donation?.pickupDeadline &&
-              new Date(donation.pickupDeadline).getTime() <= Date.now());
-
-          return {
-            ...request,
-            notificationType: expired ? "Expired" : request.status,
-          };
-        })
-        .filter((request) =>
-          ["Accepted", "Declined", "Expired"].includes(
-            request.notificationType,
-          ),
-        )
-        .sort(
-          (a, b) =>
-            new Date(b.updatedAt || b.createdAt || 0).getTime() -
-            new Date(a.updatedAt || a.createdAt || 0).getTime(),
-        ),
-    [requests, session?.id, donations],
-  );
-
   const isProvider = session?.role === "provider";
   const isNgo = session?.role === "ngo";
 
-  // Read state is stored per user, so one user's reads don't hide another's.
-  const readKey = (id) => `${session?.id}:${id}`;
-  const readSet = useMemo(() => new Set(readIds), [readIds]);
-
-  const unreadProvider = activeRequests.filter(
-    (request) => !readSet.has(readKey(`req:${request.id}`)),
-  );
-  const unreadNgo = ngoNotifications.filter(
-    (request) =>
-      !readSet.has(readKey(`${request.id}:${request.notificationType}`)),
-  );
-
-  const notificationCount = isProvider
-    ? unreadProvider.length
-    : isNgo
-      ? unreadNgo.length
-      : 0;
-
-  const markRead = (id) =>
-    setReadIds((current) =>
-      current.includes(readKey(id)) ? current : [...current, readKey(id)],
-    );
-
-  const markAllRead = () => {
-    const ids = isProvider
-      ? unreadProvider.map((r) => readKey(`req:${r.id}`))
-      : unreadNgo.map((r) => readKey(`${r.id}:${r.notificationType}`));
-    setReadIds((current) => [...new Set([...current, ...ids])]);
-  };
+  const notificationCount = unread.length;
 
   const openNotification = (id) => {
     markRead(id);
     setNotificationsOpen(false);
     navigate(dashboardPath);
   };
+
+  const visible = unread.slice(0, 6);
 
   const closeNotifications = useCallback(() => {
     setNotificationsOpen(false);
@@ -191,17 +84,6 @@ export default function Navbar() {
       <div className="container nav-inner">
         <Logo />
 
-        <button
-          className="menu-toggle"
-          type="button"
-          aria-label="Toggle navigation menu"
-          aria-expanded={open}
-          onClick={() => setOpen((current) => !current)}
-        >
-          <span></span>
-          <span></span>
-          <span></span>
-        </button>
 
         <nav
           className={`main-nav ${open ? "is-open" : ""}`}
@@ -231,6 +113,36 @@ export default function Navbar() {
             Find Food
           </NavLink>
 
+          {session ? (
+            <NavLink
+              to={dashboardPath}
+              onClick={closeMenu}
+              className={({ isActive }) =>
+                `mobile-only-link ${isActive ? "active" : ""}`
+              }
+            >
+              {isProvider ? "Provider Dashboard" : "NGO Dashboard"}
+            </NavLink>
+          ) : (
+            <NavLink
+              to="/login"
+              onClick={closeMenu}
+              className="mobile-only-link"
+            >
+              Get Started
+            </NavLink>
+          )}
+
+          {session && (
+            <button className="nav-logout" type="button" onClick={handleLogout}>
+              Log out
+            </button>
+          )}
+        </nav>
+
+        {/* Theme toggle and bell stay in the header bar on every screen size */}
+        <div className="nav-tools">
+          <ThemeToggle />
           {(isProvider || isNgo) && (
             <div className="notification-wrapper" ref={wrapperRef}>
               <button
@@ -291,82 +203,37 @@ export default function Navbar() {
                     <p className="notification-empty">
                       You're all caught up — no new notifications.
                     </p>
-                  ) : isProvider ? (
-                    unreadProvider.map((request) => {
-                      const donation = myDonations.find(
-                        (item) =>
-                          String(item.id) === String(request.donationId),
-                      );
-                      const id = `req:${request.id}`;
-
-                      return (
-                        <button
-                          type="button"
-                          className="notification-item"
-                          key={request.id}
-                          onClick={() => openNotification(id)}
-                        >
-                          <strong>New food request</strong>
-                          <p>
-                            {request.ngoName || "An NGO"} requested{" "}
-                            {donation?.foodName ||
-                              request.donationName ||
-                              "your donation"}
-                            .
-                          </p>
-                        </button>
-                      );
-                    })
                   ) : (
-                    unreadNgo.map((request) => {
-                      const expired = request.notificationType === "Expired";
-                      const accepted =
-                        request.status === "Accepted" && !expired;
-                      const id = `${request.id}:${request.notificationType}`;
-
-                      return (
-                        <button
-                          type="button"
-                          className="notification-item"
-                          key={id}
-                          onClick={() => openNotification(id)}
-                        >
-                          <strong>
-                            {expired
-                              ? "Food item expired ⏰"
-                              : accepted
-                                ? "Request accepted ✓"
-                                : "Request declined"}
-                          </strong>
-
-                          <p>
-                            {expired
-                              ? `The food item "${
-                                  request.donationName || "you requested"
-                                }" has expired and is no longer available for collection. Please explore other available donations.`
-                              : `Your request for ${
-                                  request.donationName || "food donation"
-                                } ${
-                                  accepted
-                                    ? "has been accepted by the provider."
-                                    : "has been declined by the provider."
-                                }`}
-                          </p>
-                        </button>
-                      );
-                    })
+                    visible.map((n) => (
+                      <button
+                        type="button"
+                        className="notification-item"
+                        key={n.id}
+                        onClick={() => openNotification(n.id)}
+                      >
+                        <strong>{n.title}</strong>
+                        <p>{n.body}</p>
+                        <small>{formatNotificationTime(n.time)}</small>
+                      </button>
+                    ))
                   )}
+
+                  <Link
+                    to="/notifications"
+                    className="notification-footer"
+                    onClick={() => setNotificationsOpen(false)}
+                  >
+                    View all notifications
+                    {notificationCount > visible.length
+                      ? ` (+${notificationCount - visible.length} more unread)`
+                      : ""}
+                  </Link>
                 </div>
               )}
             </div>
           )}
 
-          {session && (
-            <button className="nav-logout" type="button" onClick={handleLogout}>
-              Log out
-            </button>
-          )}
-        </nav>
+        </div>
 
         <div className="desktop-nav-action">
           {session ? (
@@ -377,6 +244,18 @@ export default function Navbar() {
             <Button to="/login">Get Started</Button>
           )}
         </div>
+
+        <button
+          className="menu-toggle"
+          type="button"
+          aria-label="Toggle navigation menu"
+          aria-expanded={open}
+          onClick={() => setOpen((current) => !current)}
+        >
+          <span></span>
+          <span></span>
+          <span></span>
+        </button>
       </div>
     </header>
   );

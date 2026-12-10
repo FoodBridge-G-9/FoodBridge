@@ -434,7 +434,7 @@ export default function ProviderDashboard() {
     setRequests((current) =>
       current.map((request) => {
         if (String(request.id) === String(requestId)) {
-          return { ...request, status };
+          return { ...request, status, updatedAt: new Date().toISOString() };
         }
 
         // When one request is accepted, decline other pending
@@ -447,6 +447,7 @@ export default function ProviderDashboard() {
           return {
             ...request,
             status: "Declined",
+            updatedAt: new Date().toISOString(),
           };
         }
 
@@ -506,6 +507,7 @@ export default function ProviderDashboard() {
       updateDonation({
         id: donationId,
         status: "Picked Up",
+        pickedUpAt: new Date().toISOString(),
       }),
     );
 
@@ -1034,6 +1036,15 @@ export default function ProviderDashboard() {
                             )
                           : "Request date unavailable"}
                       </small>
+
+                      {request.donation && (
+                        <Link
+                          className="text-link request-item-link"
+                          to={`/food/${request.donation.id}`}
+                        >
+                          View listing →
+                        </Link>
+                      )}
                     </div>
 
                     <div className="request-item-status-actions">
@@ -1071,14 +1082,6 @@ export default function ProviderDashboard() {
                         </>
                       )}
 
-                      {request.donation && (
-                        <Link
-                          className="text-link"
-                          to={`/food/${request.donation.id}`}
-                        >
-                          View listing →
-                        </Link>
-                      )}
                     </div>
 
                     {request.displayStatus === "Accepted" &&

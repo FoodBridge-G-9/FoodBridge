@@ -37,6 +37,7 @@ export default function NGODashboard() {
   const [ratingDrafts, setRatingDrafts] = useState({});
   const [safetyDrafts, setSafetyDrafts] = useState({});
   const [feedbackMessage, setFeedbackMessage] = useState("");
+  const [dismissedPrompts, setDismissedPrompts] = useState([]);
 
   const [statusFilter, setStatusFilter] = useState("All");
   const [now, setNow] = useState(() => Date.now());
@@ -243,6 +244,7 @@ export default function NGODashboard() {
           ? {
               ...request,
               status: "Cancelled",
+              updatedAt: new Date().toISOString(),
             }
           : request,
       ),
@@ -348,6 +350,86 @@ export default function NGODashboard() {
           </div>
         )}
 
+        {/* Prompt to rate completed pickups that have no review yet */}
+        {completedRequests
+          .filter(
+            (request) =>
+              request.donation &&
+              !hasReviewedDonation(request.donation.id) &&
+              !dismissedPrompts.includes(String(request.id)),
+          )
+          .slice(0, 1)
+          .map((request) => (
+            <div className="rate-prompt" role="status" key={request.id}>
+              <div className="rate-prompt-copy">
+                <strong>🎉 Pickup completed — how was it?</strong>
+                <span>
+                  Rate {request.donation.provider || "the provider"} for{" "}
+                  {request.donation.foodName}. It helps other NGOs.
+                </span>
+              </div>
+
+              <div className="rate-prompt-stars" role="group" aria-label="Rate this pickup">
+                {[1, 2, 3, 4, 5].map((star) => (
+                  <button
+                    key={star}
+                    type="button"
+                    aria-label={`${star} star${star > 1 ? "s" : ""}`}
+                    onClick={() => {
+                      // Fill in the rating on the review form; the NGO can add
+                      // a comment and then press "Submit review".
+                      setRatingDrafts((current) => ({
+                        ...current,
+                        [request.id]: {
+                          ...current[request.id],
+                          rating: String(star),
+                        },
+                      }));
+                      setStatusFilter("Completed");
+                      window.setTimeout(
+                        () =>
+                          document
+                            .getElementById(`review-${request.id}`)
+                            ?.scrollIntoView({ behavior: "smooth", block: "center" }),
+                        150,
+                      );
+                    }}
+                  >
+                    ★
+                  </button>
+                ))}
+              </div>
+
+              <div className="rate-prompt-actions">
+                <button
+                  type="button"
+                  className="text-link"
+                  onClick={() => {
+                    setStatusFilter("Completed");
+                    window.setTimeout(
+                      () =>
+                        document
+                          .getElementById(`review-${request.id}`)
+                          ?.scrollIntoView({ behavior: "smooth", block: "center" }),
+                      150,
+                    );
+                  }}
+                >
+                  Add a comment
+                </button>
+                <button
+                  type="button"
+                  className="text-link"
+                  onClick={() =>
+                    setDismissedPrompts((cur) => [...cur, String(request.id)])
+                  }
+                >
+                  Later
+                </button>
+              </div>
+            </div>
+          ))}
+
         {/* Request tracker */}
         <div className="dashboard-panel request-panel">
           <div className="panel-heading">
@@ -438,11 +520,20 @@ export default function NGODashboard() {
                         · Requested {formattedDate}
                       </small>
 
-                      {/* Map is only useful while pickup is still possible */}
+                      {request.donation && (
+                        <Link
+                          className="text-link request-item-link"
+                          to={`/food/${donationId}`}
+                        >
+                          View listing →
+                        </Link>
+                      )}
+
+                      {/* The pickup map is only shown once the provider has accepted */}
                       {request.donation &&
-                        ["Requested", "Accepted"].includes(
-                          request.displayStatus,
-                        ) && <DonationLocation donation={request.donation} />}
+                        request.displayStatus === "Accepted" && (
+                          <DonationLocation donation={request.donation} />
+                        )}
 
                       {request.displayStatus === "Accepted" &&
                         request.donation && (
@@ -458,12 +549,6 @@ export default function NGODashboard() {
                       <span className={`status-pill status-${statusClass}`}>
                         {request.displayStatus}
                       </span>
-
-                      {request.donation && (
-                        <Link className="text-link" to={`/food/${donationId}`}>
-                          View listing →
-                        </Link>
-                      )}
 
                       {request.displayStatus === "Requested" && (
                         <button
@@ -484,7 +569,7 @@ export default function NGODashboard() {
                     )}
 
                     {request.donation?.status === "Picked Up" && (
-                      <div className="ngo-review-panel">
+                      <div className="ngo-review-panel" id={`review-${requestId}`}>
                         {hasReviewedDonation(request.donation.id) ? (
                           <p className="muted-text">
                             ✓ A review has already been submitted for this

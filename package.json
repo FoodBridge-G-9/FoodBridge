@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node test_app.js"
+    "test": "node test_app.js && node test_features.mjs"
   },
   "dependencies": {
     "@reduxjs/toolkit": "^2.13.0",
