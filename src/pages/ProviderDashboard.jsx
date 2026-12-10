@@ -1,7 +1,8 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 // import PickupLocationPicker from "../components/PickupLocationPicker";
-import LiveTracking from "../components/LiveTracking";
+import PageLoader from "../components/PageLoader";
+
 import { useLocalStorage } from "../hooks/useLocalStorage";
 import { STORAGE_KEYS } from "../utils/storage";
 import {
@@ -10,6 +11,8 @@ import {
   toLocalDateTimeInput,
 } from "../utils/donationUtils";
 import { useSessionContext } from "../context/SessionContext";
+import { useToast } from "../context/ToastContext";
+import { ConfirmDialog } from "../components/ui/Modal";
 import { getProviderRatingSummary } from "../utils/providerRatings";
 import { useDispatch, useSelector } from "react-redux";
 import {
@@ -29,8 +32,32 @@ const emptyForm = {
   description: "",
 };
 
+// ---- Draft persistence: the donation form survives a refresh ----
+const DRAFT_PREFIX = "foodbridge-donation-draft-v1:";
+const MAX_DRAFT_IMAGE_BYTES = 1.5 * 1024 * 1024; // keeps localStorage within quota
+
+function loadDraft(userId) {
+  try {
+    const raw = window.localStorage.getItem(`${DRAFT_PREFIX}${userId}`);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+function dataUrlToFile(dataUrl, name, type) {
+  const [, base64] = dataUrl.split(",");
+  const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+  return new File([bytes], name, { type });
+}
+
+// Leaflet is large, so the tracking map is loaded only when needed.
+const LiveTracking = lazy(() => import("../components/LiveTracking"));
+
 export default function ProviderDashboard() {
   const { session } = useSessionContext();
+  const toast = useToast();
+  const [confirmAction, setConfirmAction] = useState(null);
   const dispatch = useDispatch();
 
   const donations = useSelector((state) => state.donations.items);
@@ -73,16 +100,24 @@ export default function ProviderDashboard() {
 
   const [requests, setRequests] = useLocalStorage(STORAGE_KEYS.requests, []);
 
-  const [form, setForm] = useState(emptyForm);
-  const [providerLocation, setProviderLocation] = useState(null);
+  // Restore any unsent draft for this provider.
+  const [draft] = useState(() => loadDraft(session?.id));
+  const [draftImage, setDraftImage] = useState(draft?.image || null);
+
+  const [form, setForm] = useState(() => ({ ...emptyForm, ...(draft?.form || {}) }));
+  const [providerLocation, setProviderLocation] = useState(draft?.providerLocation || null);
   const [locationMessage, setLocationMessage] = useState("");
   const [locationLoading, setLocationLoading] = useState(false);
-  const [editingId, setEditingId] = useState(null);
+  const [editingId, setEditingId] = useState(draft?.editingId ?? null);
   const [message, setMessage] = useState("");
   const [formError, setFormError] = useState("");
-  const [imageFile, setImageFile] = useState(null);
-  const [imagePreview, setImagePreview] = useState("");
-  const [existingImageUrl, setExistingImageUrl] = useState("");
+  const [imageFile, setImageFile] = useState(() =>
+    draft?.image
+      ? dataUrlToFile(draft.image.dataUrl, draft.image.name, draft.image.type)
+      : null,
+  );
+  const [imagePreview, setImagePreview] = useState(draft?.image?.dataUrl || "");
+  const [existingImageUrl, setExistingImageUrl] = useState(draft?.existingImageUrl || "");
   const [uploading, setUploading] = useState(false);
   const [requestFilter, setRequestFilter] = useState("All");
 
@@ -183,7 +218,42 @@ export default function ProviderDashboard() {
     [myDonations],
   );
 
-  // Update form fields.
+  // Save the draft on every change; clear it when the form is empty again.
+  useEffect(() => {
+    if (!session?.id) return;
+    const key = `${DRAFT_PREFIX}${session.id}`;
+    const isEmpty =
+      JSON.stringify(form) === JSON.stringify(emptyForm) &&
+      !draftImage &&
+      editingId === null &&
+      !providerLocation;
+    try {
+      if (isEmpty) {
+        window.localStorage.removeItem(key);
+      } else {
+        window.localStorage.setItem(
+          key,
+          JSON.stringify({
+            form,
+            providerLocation,
+            editingId,
+            existingImageUrl,
+            image: draftImage,
+          }),
+        );
+      }
+    } catch {
+      // Storage full: keep the text fields, drop the photo from the draft.
+      try {
+        window.localStorage.setItem(
+          key,
+          JSON.stringify({ form, providerLocation, editingId, existingImageUrl }),
+        );
+      } catch {
+        /* ignore */
+      }
+    }
+  }, [form, providerLocation, editingId, existingImageUrl, draftImage, session?.id]);
 
   // Update form fields.
   const handleChange = (event) => {
@@ -289,7 +359,19 @@ export default function ProviderDashboard() {
 
     setFormError("");
     setImageFile(file);
-    setImagePreview(URL.createObjectURL(file));
+
+    if (file.size <= MAX_DRAFT_IMAGE_BYTES) {
+      // Keep a copy so the photo also survives a refresh.
+      const reader = new FileReader();
+      reader.onload = () => {
+        setImagePreview(reader.result);
+        setDraftImage({ name: file.name, type: file.type, dataUrl: reader.result });
+      };
+      reader.readAsDataURL(file);
+    } else {
+      setDraftImage(null);
+      setImagePreview(URL.createObjectURL(file));
+    }
   };
 
   // Upload the selected image to Cloudinary.
@@ -380,6 +462,7 @@ export default function ProviderDashboard() {
       setLocationMessage("");
       setImageFile(null);
       setImagePreview("");
+      setDraftImage(null);
       setExistingImageUrl("");
 
       if (imageInputRef.current) {
@@ -464,11 +547,12 @@ export default function ProviderDashboard() {
       );
     }
 
-    setMessage(
+    const resultMessage =
       status === "Accepted"
         ? "Request accepted successfully."
-        : "Request declined successfully.",
-    );
+        : "Request declined successfully.";
+    setMessage(resultMessage);
+    toast.success(resultMessage);
   };
 
   // Mark a claimed donation as picked up.
@@ -512,10 +596,24 @@ export default function ProviderDashboard() {
     );
 
     setMessage("Donation marked as picked up successfully.");
+    toast.success("Donation marked as picked up successfully.");
   };
 
   return (
     <section className="dashboard-section">
+      <ConfirmDialog
+        open={confirmAction !== null}
+        title={confirmAction?.title}
+        message={confirmAction?.message}
+        confirmLabel={confirmAction?.confirmLabel}
+        cancelLabel="Cancel"
+        danger
+        onCancel={() => setConfirmAction(null)}
+        onConfirm={() => {
+          confirmAction?.run();
+          setConfirmAction(null);
+        }}
+      />
       <div className="container">
         <div className="dashboard-header">
           <div>
@@ -804,6 +902,7 @@ export default function ProviderDashboard() {
                   setEditingId(null);
                   setImageFile(null);
                   setImagePreview("");
+                  setDraftImage(null);
                   setExistingImageUrl("");
                   setFormError("");
                   setMessage("");
@@ -907,6 +1006,7 @@ export default function ProviderDashboard() {
                             setLocationMessage("");
                             setImageFile(null);
                             setImagePreview("");
+                            setDraftImage(null);
                             setEditingId(donation.id);
                             setMessage(
                               "Editing your donation. Update the details on the left.",
@@ -925,15 +1025,17 @@ export default function ProviderDashboard() {
                         <button
                           type="button"
                           className="button button-secondary"
-                          onClick={() => {
-                            const confirmed = window.confirm(
-                              `Delete "${donation.foodName}"? This cannot be undone.`,
-                            );
-
-                            if (confirmed) {
-                              dispatch(removeDonation(donation.id));
-                            }
-                          }}
+                          onClick={() =>
+                            setConfirmAction({
+                              title: "Delete this donation?",
+                              message: `Delete "${donation.foodName}"? This cannot be undone.`,
+                              confirmLabel: "Delete",
+                              run: () => {
+                                dispatch(removeDonation(donation.id));
+                                toast.info("Donation deleted.");
+                              },
+                            })
+                          }
                         >
                           Delete
                         </button>
@@ -1074,7 +1176,12 @@ export default function ProviderDashboard() {
                             type="button"
                             className="small-action decline"
                             onClick={() =>
-                              updateRequest(request.id, "Declined")
+                              setConfirmAction({
+                                title: "Decline this request?",
+                                message: `${request.ngoName || "The NGO"} will be told their request was declined.`,
+                                confirmLabel: "Decline",
+                                run: () => updateRequest(request.id, "Declined"),
+                              })
                             }
                           >
                             Decline
@@ -1086,11 +1193,11 @@ export default function ProviderDashboard() {
 
                     {request.displayStatus === "Accepted" &&
                       request.donation && (
-                        <LiveTracking
+                        <Suspense fallback={<PageLoader label="Loading map…" />}><LiveTracking
                           request={request}
                           donation={request.donation}
                           role="provider"
-                        />
+                        /></Suspense>
                       )}
                   </article>
                 );

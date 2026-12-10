@@ -1,4 +1,6 @@
 // Live tracking helpers: distance, route lookup, ETA.
+import { fetchWithRetry } from "./http.js";
+
 export const TRACKING_KEY = "foodbridge-tracking-v1";
 
 const R = 6371000;
@@ -22,13 +24,16 @@ export function bearing(a, b) {
 }
 
 // Road route from OSRM (public demo server). Returns [{lat,lng}] or null.
-export async function fetchRoute(from, to) {
+export async function fetchRoute(
+  from,
+  to,
+  baseUrl = "https://router.project-osrm.org/route/v1/driving",
+) {
   try {
     const url =
-      `https://router.project-osrm.org/route/v1/driving/` +
+      `${baseUrl}/` +
       `${from.lng},${from.lat};${to.lng},${to.lat}?overview=full&geometries=geojson`;
-    const res = await fetch(url);
-    if (!res.ok) return null;
+    const res = await fetchWithRetry(url, { retries: 2, timeout: 7000 });
     const data = await res.json();
     const coords = data?.routes?.[0]?.geometry?.coordinates;
     if (!coords?.length) return null;

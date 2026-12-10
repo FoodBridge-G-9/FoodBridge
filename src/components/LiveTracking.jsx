@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { MapContainer, TileLayer, Marker, Polyline, useMap } from "react-leaflet";
 import L from "leaflet";
 import { useLocalStorage } from "../hooks/useLocalStorage";
+import { MAP_TILE_URL, ROUTING_API_URL } from "../config";
 import {
   TRACKING_KEY,
   bearing,
@@ -59,6 +60,8 @@ export default function LiveTracking({ request, donation, role }) {
   const requestId = String(request.id);
   const track = all[requestId];
   const [error, setError] = useState("");
+  // Async state for the road-route request: idle | loading | ok | error
+  const [routeState, setRouteState] = useState("idle");
   const watchRef = useRef(null);
   const provWatchRef = useRef(null);
   const simRef = useRef(null);
@@ -97,6 +100,17 @@ export default function LiveTracking({ request, donation, role }) {
     return () => clearInterval(id);
   }, []);
 
+  const loadRoute = useCallback(
+    async (from) => {
+      if (!dest) return null;
+      setRouteState("loading");
+      const route = await fetchRoute(from, dest, ROUTING_API_URL);
+      setRouteState(route ? "ok" : "error");
+      return route;
+    },
+    [dest],
+  );
+
   const pushPosition = useCallback(
     async (pos, speedMps) => {
       const prev = lastRouteFetch.current;
@@ -106,7 +120,7 @@ export default function LiveTracking({ request, donation, role }) {
       let route;
       if (needRoute && dest) {
         lastRouteFetch.current = { t: Date.now(), pos };
-        route = await fetchRoute(pos, dest);
+        route = await loadRoute(pos);
       }
       setAll((cur) => {
         const old = cur[requestId] || {};
@@ -125,7 +139,7 @@ export default function LiveTracking({ request, donation, role }) {
         return { ...cur, [requestId]: next };
       });
     },
-    [dest, requestId, setAll],
+    [dest, loadRoute, requestId, setAll],
   );
 
   const startReal = () => {
@@ -162,7 +176,7 @@ export default function LiveTracking({ request, donation, role }) {
     stopSources();
     const start = { lat: dest.lat + 0.02, lng: dest.lng + 0.018 };
     patch({ status: "live", mode: "demo", startedAt: Date.now(), position: start, speedMps: 8 });
-    let path = await fetchRoute(start, dest);
+    let path = await loadRoute(start);
     if (!path) {
       path = Array.from({ length: 41 }, (_, i) => ({
         lat: start.lat + ((dest.lat - start.lat) * i) / 40,
@@ -299,11 +313,32 @@ export default function LiveTracking({ request, donation, role }) {
         <MapContainer center={[dest.lat, dest.lng]} zoom={14} scrollWheelZoom={false} style={{ height: "100%", width: "100%" }}>
           <TileLayer
             attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+            url={MAP_TILE_URL}
           />
           {route && <Polyline positions={route} pathOptions={{ color: "#2f7d4f", weight: 5, opacity: 0.85 }} />}
           <Marker position={[dest.lat, dest.lng]} icon={providerIcon} />
-          {providerLive && (
+          {live && routeState === "loading" && (
+        <small className="lt-updated" role="status">Finding the best road route…</small>
+      )}
+      {live && routeState === "error" && (
+        <small className="lt-route-error" role="alert">
+          Couldn't load the road route, so a straight line is used for the ETA.{" "}
+          {role === "ngo" && track?.position && (
+            <button
+              type="button"
+              className="text-link"
+              onClick={async () => {
+                const route = await loadRoute(track.position);
+                if (route) patch({ route });
+              }}
+            >
+              Retry
+            </button>
+          )}
+        </small>
+      )}
+
+      {providerLive && (
             <Marker position={[track.providerPosition.lat, track.providerPosition.lng]} icon={providerLiveIcon} />
           )}
           {track?.position && (

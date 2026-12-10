@@ -1,12 +1,15 @@
 import DonationLocation from "../components/DonationLocation";
-import LiveTracking from "../components/LiveTracking";
-import React, { useEffect, useMemo, useState } from "react";
+import PageLoader from "../components/PageLoader";
+
+import React, { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useSelector } from "react-redux";
 
 import FoodCard from "../components/FoodCard";
 import { useLocalStorage } from "../hooks/useLocalStorage";
 import { useSessionContext } from "../context/SessionContext";
+import { useToast } from "../context/ToastContext";
+import { ConfirmDialog } from "../components/ui/Modal";
 import { STORAGE_KEYS } from "../utils/storage";
 import {
   getRequestDisplayStatus,
@@ -23,8 +26,13 @@ const STATUS_FILTERS = [
   "Expired",
 ];
 
+// Leaflet is large, so the tracking map is loaded only when needed.
+const LiveTracking = lazy(() => import("../components/LiveTracking"));
+
 export default function NGODashboard() {
   const { session } = useSessionContext();
+  const toast = useToast();
+  const [cancelTarget, setCancelTarget] = useState(null);
 
   const donations = useSelector((state) => state.donations.items);
 
@@ -189,7 +197,7 @@ export default function NGODashboard() {
         },
       ];
     });
-    setFeedbackMessage("Thank you — your provider review has been submitted.");
+    toast.success("Thank you — your provider review has been submitted.");
   };
 
   const submitSafetyReport = (request) => {
@@ -229,9 +237,7 @@ export default function NGODashboard() {
         createdAt: new Date().toISOString(),
       },
     ]);
-    setFeedbackMessage(
-      "Safety concern submitted separately from the star rating.",
-    );
+    toast.success("Safety concern submitted separately from the star rating.");
   };
 
   // Cancel only this NGO's own pending request.
@@ -249,10 +255,24 @@ export default function NGODashboard() {
           : request,
       ),
     );
+    toast.info("Your request was cancelled.");
   };
 
   return (
     <section className="dashboard-section">
+      <ConfirmDialog
+        open={cancelTarget !== null}
+        title="Cancel this request?"
+        message="The provider will no longer see your request. You can request the food again later if it is still available."
+        confirmLabel="Cancel request"
+        cancelLabel="Keep request"
+        danger
+        onCancel={() => setCancelTarget(null)}
+        onConfirm={() => {
+          cancelRequest(cancelTarget);
+          setCancelTarget(null);
+        }}
+      />
       <div className="container">
         {/* Dashboard heading */}
         <div className="dashboard-header">
@@ -537,11 +557,11 @@ export default function NGODashboard() {
 
                       {request.displayStatus === "Accepted" &&
                         request.donation && (
-                          <LiveTracking
+                          <Suspense fallback={<PageLoader label="Loading map…" />}><LiveTracking
                             request={request}
                             donation={request.donation}
                             role="ngo"
-                          />
+                          /></Suspense>
                         )}
                     </div>
 
@@ -554,7 +574,7 @@ export default function NGODashboard() {
                         <button
                           className="small-action decline"
                           type="button"
-                          onClick={() => cancelRequest(requestId)}
+                          onClick={() => setCancelTarget(requestId)}
                         >
                           Cancel request
                         </button>

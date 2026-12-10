@@ -5,6 +5,7 @@ import FoodCard from "../components/FoodCard";
 import DeadlineBadge from "../components/DeadlineBadge";
 import { useLocalStorage } from "../hooks/useLocalStorage";
 import { useSessionContext } from "../context/SessionContext";
+import { useToast } from "../context/ToastContext";
 import { STORAGE_KEYS } from "../utils/storage";
 import { getFoodImage } from "../utils/foodImages";
 import { formatDeadline, isDeadlinePassed } from "../utils/donationUtils";
@@ -14,6 +15,7 @@ export default function FoodDetails() {
   const { session } = useSessionContext();
   const { id } = useParams();
   const navigate = useNavigate();
+  const toast = useToast();
   const dispatch = useDispatch();
 
   const donations = useSelector((state) => state.donations.items);
@@ -157,6 +159,7 @@ export default function FoodDetails() {
         },
       ];
     });
+    toast.success("Request sent! You'll be notified when the provider responds.");
   };
 
   return (

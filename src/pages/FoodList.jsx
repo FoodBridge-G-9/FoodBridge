@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useDebounce } from "../hooks/useDebounce";
 import FoodCard from "../components/FoodCard";
 import SectionHeading from "../components/SectionHeading";
 import { useSelector } from "react-redux";
@@ -118,8 +119,11 @@ export default function FoodList() {
     [availableDonations],
   );
 
+  // Debounce typing so the list isn't re-filtered on every keystroke.
+  const debouncedSearch = useDebounce(search, 300);
+
   const filteredDonations = useMemo(() => {
-    const normalizedSearch = search.trim().toLowerCase();
+    const normalizedSearch = debouncedSearch.trim().toLowerCase();
 
     const matches = availableDonations.filter((donation) => {
       const searchableText = [
@@ -197,7 +201,7 @@ export default function FoodList() {
     return sorted;
   }, [
     availableDonations,
-    search,
+    debouncedSearch,
     category,
     foodType,
     location,
@@ -207,6 +211,31 @@ export default function FoodList() {
     reviews,
     myPos,
   ]);
+
+  // Pagination with infinite scroll: show 6 cards, load more as the user scrolls.
+  const PAGE_SIZE = 6;
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const sentinelRef = useRef(null);
+  const pageItems = filteredDonations.slice(0, visibleCount);
+  const hasMore = visibleCount < filteredDonations.length;
+
+  useEffect(() => {
+    setVisibleCount(PAGE_SIZE);
+  }, [debouncedSearch, category, foodType, location, sortBy, showUrgentOnly]);
+
+  useEffect(() => {
+    if (!hasMore || !sentinelRef.current || !("IntersectionObserver" in window)) {
+      return undefined;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0].isIntersecting) setVisibleCount((c) => c + PAGE_SIZE);
+      },
+      { rootMargin: "240px" },
+    );
+    observer.observe(sentinelRef.current);
+    return () => observer.disconnect();
+  }, [hasMore, visibleCount]);
 
   const resetFilters = () => {
     setSearch("");
@@ -370,8 +399,9 @@ export default function FoodList() {
           </div>
 
           {filteredDonations.length > 0 ? (
+            <>
             <div className="food-grid">
-              {filteredDonations.map((donation) => {
+              {pageItems.map((donation) => {
                 const myRequest =
                   session?.role === "ngo"
                     ? requests.find(
@@ -429,6 +459,22 @@ export default function FoodList() {
               })}
 
             </div>
+
+            <p className="list-progress" aria-live="polite">
+              Showing {pageItems.length} of {filteredDonations.length}
+            </p>
+            {hasMore && (
+              <div className="load-more" ref={sentinelRef}>
+                <button
+                  type="button"
+                  className="button button-secondary"
+                  onClick={() => setVisibleCount((c) => c + PAGE_SIZE)}
+                >
+                  Load more
+                </button>
+              </div>
+            )}
+            </>
           ) : (
             <div className="empty-state">
               <div>🔎</div>

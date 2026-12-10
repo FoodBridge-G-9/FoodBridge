@@ -1,19 +1,20 @@
 
-import React from "react";
+import React, { Suspense, lazy } from "react";
 import { Routes, Route } from "react-router-dom";
 import Layout from "./components/Layout";
 import ProtectedRoute from "./components/ProtectedRoute";
 import { useSession } from "./hooks/useSession";
 import { SessionContext } from "./context/SessionContext";
-import Home from "./pages/Home";
-import HowItWorks from "./pages/HowItWorks";
-import FoodList from "./pages/FoodList";
-import FoodDetails from "./pages/FoodDetails";
-import Login from "./pages/Login";
-import ProviderDashboard from "./pages/ProviderDashboard";
-import NGODashboard from "./pages/NGODashboard";
-import Notifications from "./pages/Notifications";
-import NotFound from "./pages/NotFound";
+import PageLoader from "./components/PageLoader";
+const Home = lazy(() => import("./pages/Home"));
+const HowItWorks = lazy(() => import("./pages/HowItWorks"));
+const FoodList = lazy(() => import("./pages/FoodList"));
+const FoodDetails = lazy(() => import("./pages/FoodDetails"));
+const Login = lazy(() => import("./pages/Login"));
+const ProviderDashboard = lazy(() => import("./pages/ProviderDashboard"));
+const NGODashboard = lazy(() => import("./pages/NGODashboard"));
+const Notifications = lazy(() => import("./pages/Notifications"));
+const NotFound = lazy(() => import("./pages/NotFound"));
 
 export default function App() {
   const { session, login, logout } = useSession();
@@ -22,6 +23,7 @@ export default function App() {
 
   return (
     <SessionContext.Provider value={sessionValue}>
+      <Suspense fallback={<PageLoader />}>
       <Routes>
         <Route element={<Layout />}>
           <Route index element={<Home />} />
@@ -58,6 +60,7 @@ export default function App() {
           <Route path="*" element={<NotFound />} />
         </Route>
       </Routes>
+      </Suspense>
     </SessionContext.Provider>
   );
 }
