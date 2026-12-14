@@ -1,4 +1,3 @@
-import DonationLocation from "../components/DonationLocation";
 import PageLoader from "../components/PageLoader";
 
 import React, { Suspense, lazy, useEffect, useMemo, useState } from "react";
@@ -389,7 +388,11 @@ export default function NGODashboard() {
                 </span>
               </div>
 
-              <div className="rate-prompt-stars" role="group" aria-label="Rate this pickup">
+              <div
+                className="rate-prompt-stars"
+                role="group"
+                aria-label="Rate this pickup"
+              >
                 {[1, 2, 3, 4, 5].map((star) => (
                   <button
                     key={star}
@@ -410,7 +413,10 @@ export default function NGODashboard() {
                         () =>
                           document
                             .getElementById(`review-${request.id}`)
-                            ?.scrollIntoView({ behavior: "smooth", block: "center" }),
+                            ?.scrollIntoView({
+                              behavior: "smooth",
+                              block: "center",
+                            }),
                         150,
                       );
                     }}
@@ -430,7 +436,10 @@ export default function NGODashboard() {
                       () =>
                         document
                           .getElementById(`review-${request.id}`)
-                          ?.scrollIntoView({ behavior: "smooth", block: "center" }),
+                          ?.scrollIntoView({
+                            behavior: "smooth",
+                            block: "center",
+                          }),
                       150,
                     );
                   }}
@@ -549,19 +558,17 @@ export default function NGODashboard() {
                         </Link>
                       )}
 
-                      {/* The pickup map is only shown once the provider has accepted */}
-                      {request.donation &&
-                        request.displayStatus === "Accepted" && (
-                          <DonationLocation donation={request.donation} />
-                        )}
-
                       {request.displayStatus === "Accepted" &&
                         request.donation && (
-                          <Suspense fallback={<PageLoader label="Loading map…" />}><LiveTracking
-                            request={request}
-                            donation={request.donation}
-                            role="ngo"
-                          /></Suspense>
+                          <Suspense
+                            fallback={<PageLoader label="Loading map…" />}
+                          >
+                            <LiveTracking
+                              request={request}
+                              donation={request.donation}
+                              role="ngo"
+                            />
+                          </Suspense>
                         )}
                     </div>
 
@@ -589,7 +596,10 @@ export default function NGODashboard() {
                     )}
 
                     {request.donation?.status === "Picked Up" && (
-                      <div className="ngo-review-panel" id={`review-${requestId}`}>
+                      <div
+                        className="ngo-review-panel"
+                        id={`review-${requestId}`}
+                      >
                         {hasReviewedDonation(request.donation.id) ? (
                           <p className="muted-text">
                             ✓ A review has already been submitted for this

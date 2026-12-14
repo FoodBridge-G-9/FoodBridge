@@ -54,7 +54,7 @@ export const initialDonations = [
     provider: "Green Leaf Bakery",
     providerId: "green-leaf-bakery",
     location: "Sector 22",
-        coordinates: {
+    coordinates: {
       latitude: 30.7352,
       longitude: 76.7722,
     },
@@ -95,7 +95,7 @@ export const initialDonations = [
     provider: "Harvest Cafe",
     providerId: "harvest-cafe",
     location: "Sector 17",
-        coordinates: {
+    coordinates: {
       latitude: 30.7398,
       longitude: 76.7827,
     },
